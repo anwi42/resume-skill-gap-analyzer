@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill Gap Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FAFAF8;
+    --panel: #FFFFFF;
+    --ink: #1A1F2B;
+    --ink-soft: #5B6270;
+    --teal: #2F6F62;
+    --teal-soft: #E4EEEB;
+    --gold: #C99A3B;
+    --gold-soft: #F7EEDC;
+    --terracotta: #C15B4A;
+    --terracotta-soft: #F8E7E2;
+    --line: #E3E0D8;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Inter', sans-serif; min-height: 100vh; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 56px 24px 80px; }
+  .eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal); margin-bottom: 14px; font-weight: 500; }
+  h1 { font-family: 'Space Grotesk', sans-serif; font-size: 38px; font-weight: 600; line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .sub { color: var(--ink-soft); font-size: 16px; line-height: 1.5; max-width: 520px; margin-bottom: 48px; }
+  .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  @media (max-width: 640px) { .upload-grid { grid-template-columns: 1fr; } }
+  .slot { background: var(--panel); border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 28px 20px; text-align: center; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; position: relative; }
+  .slot:hover { border-color: var(--teal); background: var(--teal-soft); }
+  .slot:focus-within { border-color: var(--teal); outline: none; }
+  .slot.filled { border-style: solid; border-color: var(--teal); background: var(--teal-soft); }
+  .slot input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .slot-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 10px; display: block; }
+  .slot-icon { font-size: 22px; margin-bottom: 8px; display: block; }
+  .slot-text { font-size: 14px; color: var(--ink); font-weight: 500; }
+  .slot-hint { font-size: 12px; color: var(--ink-soft); margin-top: 4px; }
+  .slot-filename { font-size: 13px; color: var(--teal); font-weight: 500; margin-top: 4px; word-break: break-word; }
+  button.analyze { width: 100%; background: var(--ink); color: white; border: none; border-radius: var(--radius); padding: 16px; font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.15s ease, transform 0.1s ease; }
+  button.analyze:hover:not(:disabled) { background: var(--teal); }
+  button.analyze:active:not(:disabled) { transform: scale(0.99); }
+  button.analyze:disabled { background: var(--line); color: var(--ink-soft); cursor: not-allowed; }
+  button.analyze:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .loading { display: none; margin-top: 28px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--ink-soft); }
+  .loading.active { display: block; }
+  .loading-line { display: flex; align-items: center; gap: 10px; padding: 6px 0; opacity: 0.35; transition: opacity 0.3s ease; }
+  .loading-line.active { opacity: 1; color: var(--ink); }
+  .loading-line.done { opacity: 0.6; color: var(--teal); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line); flex-shrink: 0; }
+  .loading-line.active .dot { background: var(--gold); animation: pulse 1s infinite; }
+  .loading-line.done .dot { background: var(--teal); }
+  @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.5); } }
+  .results { display: none; margin-top: 16px; }
+  .results.active { display: block; }
+  .results-grid { display: grid; grid-template-columns: 220px 1fr; gap: 36px; align-items: start; }
+  @media (max-width: 640px) { .results-grid { grid-template-columns: 1fr; } }
+  .gauge-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px 20px; text-align: center; }
+  .gauge-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 8px; }
+  .gauge-score { font-family: 'Space Grotesk', sans-serif; font-size: 13px; color: var(--ink-soft); margin-top: 4px; }
+  .gauge-tag { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.04em; padding: 4px 10px; border-radius: 20px; margin-top: 10px; }
+  .skill-section { margin-bottom: 28px; }
+  .skill-section-title { font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .count-badge { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-soft); background: var(--gold-soft); padding: 2px 8px; border-radius: 20px; }
+  .pill-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .gap-pill-list { display: flex; flex-direction: column; gap: 10px; }
+  .pill { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; padding: 6px 12px; border-radius: 20px; display: inline-block; }
+  .pill.matched { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal); }
+  .pill.gap { background: var(--terracotta-soft); color: var(--terracotta); border: 1px solid var(--terracotta); }
+  .gap-tip { font-family: 'Inter', sans-serif; font-size: 12.5px; color: var(--ink-soft); margin-top: 4px; margin-left: 4px; line-height: 1.4; }
+  .reset-btn { margin-top: 8px; background: none; border: 1px solid var(--line); color: var(--ink-soft); font-family: 'Inter', sans-serif; font-size: 13px; padding: 10px 18px; border-radius: var(--radius); cursor: pointer; }
+  .reset-btn:hover { border-color: var(--ink-soft); color: var(--ink); }
+  .error-box { display: none; margin-top: 20px; background: var(--terracotta-soft); border: 1px solid var(--terracotta); color: var(--terracotta); border-radius: var(--radius); padding: 14px 18px; font-size: 14px; }
+  .error-box.active { display: block; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="eyebrow">Skill Gap Analyzer</div>
+  <h1>See exactly where your resume<br>stands against the job.</h1>
+  <p class="sub">Upload your resume and a job description. The engine reads both, extracts the real skills in each, and measures the overlap — no guesswork.</p>
+
+  <form id="analyzeForm">
+    <div class="upload-grid">
+      <label class="slot" id="resumeSlot">
+        <input type="file" id="resumeInput" accept=".pdf,.docx" />
+        <span class="slot-icon">📄</span>
+        <span class="slot-label">Step 1</span>
+        <div class="slot-text">Upload Resume</div>
+        <div class="slot-hint">PDF or DOCX</div>
+        <div class="slot-filename" id="resumeFilename"></div>
+      </label>
+
+      <label class="slot" id="jdSlot">
+        <input type="file" id="jdInput" accept=".pdf,.docx" />
+        <span class="slot-icon">🎯</span>
+        <span class="slot-label">Step 2</span>
+        <div class="slot-text">Upload Job Description</div>
+        <div class="slot-hint">PDF or DOCX</div>
+        <div class="slot-filename" id="jdFilename"></div>
+      </label>
+    </div>
+
+    <button type="submit" class="analyze" id="analyzeBtn" disabled>Analyze Match</button>
+  </form>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div class="loading" id="loading">
+    <div class="loading-line" id="step1"><span class="dot"></span> Reading resume…</div>
+    <div class="loading-line" id="step2"><span class="dot"></span> Reading job description…</div>
+    <div class="loading-line" id="step3"><span class="dot"></span> Extracting skills…</div>
+    <div class="loading-line" id="step4"><span class="dot"></span> Comparing against requirements…</div>
+    <div class="loading-line" id="step5"><span class="dot"></span> Refining matches…</div>
+  </div>
+
+  <div class="results" id="results">
+    <div class="results-grid">
+      <div class="gauge-card">
+        <div class="gauge-label">Match Score</div>
+        <svg width="160" height="100" viewBox="0 0 160 100" id="gaugeSvg">
+          <path d="M 15 90 A 65 65 0 0 1 145 90" fill="none" stroke="#E3E0D8" stroke-width="10" stroke-linecap="round"/>
+          <path id="gaugeArc" d="M 15 90 A 65 65 0 0 1 145 90" fill="none" stroke="#2F6F62" stroke-width="10" stroke-linecap="round" stroke-dasharray="0 999"/>
+          <text x="80" y="75" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="28" font-weight="600" fill="#1A1F2B" id="gaugeText">0%</text>
+        </svg>
+        <div class="gauge-score" id="gaugeSummary"></div>
+        <br/>
+        <span class="gauge-tag" id="gaugeTag"></span>
+      </div>
+
+      <div>
+        <div class="skill-section">
+          <div class="skill-section-title">Matched Skills <span class="count-badge" id="matchedCount">0</span></div>
+          <div class="pill-list" id="matchedList"></div>
+        </div>
+        <div class="skill-section">
+          <div class="skill-section-title">Skill Gaps <span class="count-badge" id="gapCount">0</span></div>
+          <div class="gap-pill-list" id="gapList"></div>
+        </div>
+      </div>
+    </div>
+    <button class="reset-btn" id="resetBtn">Analyze another pair</button>
+  </div>
+</div>
+
+<script>
+  const COLORS = { teal: '#2F6F62', gold: '#C99A3B', terracotta: '#C15B4A' };
+
+  const resumeInput = document.getElementById('resumeInput');
+  const jdInput = document.getElementById('jdInput');
+  const resumeSlot = document.getElementById('resumeSlot');
+  const jdSlot = document.getElementById('jdSlot');
+  const analyzeBtn = document.getElementById('analyzeBtn');
+  const form = document.getElementById('analyzeForm');
+  const loading = document.getElementById('loading');
+  const results = document.getElementById('results');
+  const errorBox = document.getElementById('errorBox');
+
+  function checkReady() {
+    analyzeBtn.disabled = !(resumeInput.files.length && jdInput.files.length);
+  }
+
+  resumeInput.addEventListener('change', () => {
+    if (resumeInput.files.length) {
+      document.getElementById('resumeFilename').textContent = resumeInput.files[0].name;
+      resumeSlot.classList.add('filled');
+    }
+    checkReady();
+  });
+
+  jdInput.addEventListener('change', () => {
+    if (jdInput.files.length) {
+      document.getElementById('jdFilename').textContent = jdInput.files[0].name;
+      jdSlot.classList.add('filled');
+    }
+    checkReady();
+  });
+
+  async function runLoadingSequence() {
+    const steps = ['step1', 'step2', 'step3', 'step4', 'step5'];
+    for (let i = 0; i < steps.length; i++) {
+      document.getElementById(steps[i]).classList.add('active');
+      await new Promise(r => setTimeout(r, 900));
+      document.getElementById(steps[i]).classList.remove('active');
+      document.getElementById(steps[i]).classList.add('done');
+    }
+  }
+
+  function scoreStyle(score) {
+    if (score >= 60) return { color: COLORS.teal, label: 'STRONG MATCH', bg: '#E4EEEB' };
+    if (score >= 30) return { color: COLORS.gold, label: 'PARTIAL MATCH', bg: '#F7EEDC' };
+    return { color: COLORS.terracotta, label: 'NEEDS WORK', bg: '#F8E7E2' };
+  }
+
+  function renderResults(data) {
+    const score = data.score || 0;
+    const circumference = Math.PI * 65;
+    const filled = (score / 100) * circumference;
+    const style = scoreStyle(score);
+
+    const arc = document.getElementById('gaugeArc');
+    arc.setAttribute('stroke-dasharray', `${filled} 999`);
+    arc.setAttribute('stroke', style.color);
+
+    const gaugeText = document.getElementById('gaugeText');
+    gaugeText.textContent = score + '%';
+    gaugeText.setAttribute('fill', style.color);
+
+    const tag = document.getElementById('gaugeTag');
+    tag.textContent = style.label;
+    tag.style.background = style.bg;
+    tag.style.color = style.color;
+
+    document.getElementById('gaugeSummary').textContent =
+      `${data.matched.length} matched / ${data.gaps.length} gaps`;
+
+    document.getElementById('matchedCount').textContent = data.matched.length;
+    document.getElementById('gapCount').textContent = data.gaps.length;
+
+    const matchedList = document.getElementById('matchedList');
+    const gapList = document.getElementById('gapList');
+    matchedList.innerHTML = '';
+    gapList.innerHTML = '';
+
+    data.matched.forEach(skill => {
+      const span = document.createElement('span');
+      span.className = 'pill matched';
+      span.textContent = skill;
+      matchedList.appendChild(span);
+    });
+
+    data.gaps.forEach(skill => {
+      const wrapper = document.createElement('div');
+
+      const span = document.createElement('span');
+      span.className = 'pill gap';
+      span.textContent = skill;
+      wrapper.appendChild(span);
+
+      if (data.recommendations && data.recommendations[skill]) {
+        const tip = document.createElement('div');
+        tip.className = 'gap-tip';
+        tip.textContent = '→ ' + data.recommendations[skill];
+        wrapper.appendChild(tip);
+      }
+
+      gapList.appendChild(wrapper);
+    });
+
+    results.classList.add('active');
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorBox.classList.remove('active');
+    results.classList.remove('active');
+    analyzeBtn.disabled = true;
+    loading.classList.add('active');
+
+    const formData = new FormData();
+    formData.append('resume', resumeInput.files[0]);
+    formData.append('jd', jdInput.files[0]);
+
+    const loadingPromise = runLoadingSequence();
+
+    try {
+      const response = await fetch('/analyze', { method: 'POST', body: formData });
+      if (!response.ok) throw new Error('Analysis failed. Please try again.');
+      const data = await response.json();
+
+      await loadingPromise;
+      loading.classList.remove('active');
+      renderResults(data);
+    } catch (err) {
+      await loadingPromise;
+      loading.classList.remove('active');
+      errorBox.textContent = err.message || 'Something went wrong. Please try again.';
+      errorBox.classList.add('active');
+      analyzeBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    form.reset();
+    resumeSlot.classList.remove('filled');
+    jdSlot.classList.remove('filled');
+    document.getElementById('resumeFilename').textContent = '';
+    document.getElementById('jdFilename').textContent = '';
+    results.classList.remove('active');
+    analyzeBtn.disabled = true;
+    document.querySelectorAll('.loading-line').forEach(el => el.classList.remove('done', 'active'));
+  });
+</script>
+
+</body>
+</html>
